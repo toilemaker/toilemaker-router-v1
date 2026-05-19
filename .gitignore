@@ -1,0 +1,9 @@
+.backups
+.env
+acme.json
+
+.logs/**
+!.logs/.gitkeep
+
+.letsencrypt/**
+!.letsencrypt/.gitkeep

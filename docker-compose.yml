@@ -1,0 +1,53 @@
+version: '3.7'
+
+services:
+  traefik:
+    image: traefik:v2.5
+    restart: "${TRAEFIK_RESTART:-unless-stopped}"
+    networks:
+      - toilemaker-services
+    ports:
+      - "80:80"
+      - "443:443/tcp"
+      - "443:443/udp"
+    environment: 
+      TRAEFIK_EXPERIMENTAL_HTTP3: "true"
+      TRAEFIK_ENTRYPOINTS_HTTPS_ENABLEHTTP3: "true"
+      TZ: "${TRAEFIK_TZ:-Europe/Paris}"
+    command:
+      - "--experimental.http3=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.file.filename=/middlewares.yml"
+      - "--entrypoints.http.address=:80"
+      - "--entrypoints.https.address=:443"
+      - "--entrypoints.https.enablehttp3=true"
+      - "--certificatesresolvers.http=true"
+      - "--certificatesresolvers.http.acme.email=${TRAEFIK_ACME_EMAIL:-admin@example.com}"
+      - "--certificatesresolvers.http.acme.storage=acme.json"
+      - "--certificatesresolvers.http.acme.httpchallenge=true"
+      - "--certificatesresolvers.http.acme.httpchallenge.entrypoint=http"
+      - "--log=true"
+      - "--log.filepath=/var/log/traefik/traefik.log"
+      - "--api.dashboard=${TRAEFIK_ENABLE_DASHBOARD:-false}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./.logs:/var/log/traefik/
+      - ./.letsencrypt/acme.json:/acme.json
+      - ./middlewares.yml:/middlewares.yml
+    labels:
+      traefik.enable: "${TRAEFIK_ENABLE_DASHBOARD:-false}"
+      traefik.docker.network: "toilemaker-services"
+      traefik.http.routers.traefik.entrypoints: "http"
+      traefik.http.routers.traefik.rule: "Host(`traefik.${HOST:-127.0.0.1.nip.io}`)"
+      traefik.http.services.traefik-https.loadbalancer.server.port: 8080
+      traefik.http.routers.traefik.middlewares: "https-redirect@file"
+      traefik.http.routers.traefik-https.service: "api@internal"
+      traefik.http.routers.traefik-https.entrypoints: "https"
+      traefik.http.routers.traefik-https.rule: "Host(`traefik.${HOST:-127.0.0.1.nip.io}`)"
+      traefik.http.routers.traefik-https.tls: true
+      traefik.http.routers.traefik-https.tls.certresolver: "http"
+
+networks:
+  toilemaker-services:
+    external: true
